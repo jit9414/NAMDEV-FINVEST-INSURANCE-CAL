@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>NAMDEV FINVEST - Premium Calculator (Excel lookup rates)</title>
+<style>
+  :root{--red:#9c0b0b;--dark:#7a0000;--muted:#666;font-family:"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;}
+  body{margin:18px;background:#f5f5f5;color:#222;}
+  .card{max-width:940px;margin:12px auto;background:white;border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,0.08);overflow:hidden;}
+  .header{background:linear-gradient(90deg,var(--red),var(--dark));color:white;padding:12px 18px;text-align:center;font-weight:800;}
+  .content{padding:16px;}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+  label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;}
+  input, select{width:100%;padding:8px 10px;border:1px solid #ddd;border-radius:6px;font-size:14px;box-sizing:border-box;}
+  .full{grid-column:1/-1;}
+  .btn{background:var(--red);border:0;color:white;padding:8px 12px;border-radius:6px;cursor:pointer;font-weight:700;}
+  .btn.secondary{background:#555;}
+  .results{background:linear-gradient(90deg,#fff7f7,#ffffff);padding:12px 14px;border-top:4px solid var(--red);margin:12px 16px;border-radius:6px;}
+  .row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px dashed #eee;}
+  .row:last-child{border-bottom:0;}
+  .muted{color:#666;font-size:13px;}
+  .terms{padding:12px 16px 26px 16px;color:#333;font-size:14px;line-height:1.4;}
+  .footer{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#fafafa;border-top:1px solid #eee;flex-wrap:wrap;gap:8px;}
+  .small{font-size:12px;color:#444;}
+  @media (max-width:720px){.grid{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+  <div class="card" role="application" aria-label="Premium calculator with Excel lookup">
+    <div class="header">NAMDEV FINVEST PRIVATE LIMITED</div>
+
+    <div class="content">
+      <div style="margin-bottom:10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:220px;">
+          <label>Proposal Date</label>
+          <input id="proposalDate" type="date" />
+        </div>
+        <div style="flex:1;min-width:220px;">
+          <label>Customer Name</label>
+          <input id="custName" type="text" placeholder="Customer name" />
+        </div>
+      </div>
+
+      <div class="grid">
+        <div>
+          <label>Customer D.O.B</label>
+          <input id="dob" type="date" />
+        </div>
+
+        <div>
+          <label>Customer Age</label>
+          <input id="age" type="number" placeholder="Age (auto or manual)" />
+        </div>
+
+        <div>
+          <label>Loan Amount (₹)</label>
+          <input id="loanAmt" type="number" min="0" value="100000" />
+        </div>
+
+        <div>
+          <label>Tenure (Years)</label>
+          <input id="tenure" type="number" min="1" value="2" />
+        </div>
+
+        <div>
+          <label>Product</label>
+          <select id="product">
+            <option value="gpa25">GPA + 25CI</option>
+            <!-- can extend later for other products -->
+          </select>
+        </div>
+
+        <div>
+          <label>Sum Insured (SI) link to Loan?</label>
+          <select id="linkSI">
+            <option value="yes" selected>Yes (SI = Loan Amount)</option>
+            <option value="no">No (Enter SI manually)</option>
+          </select>
+        </div>
+
+        <div id="siWrap" class="full" style="display:none;">
+          <label>Sum Insured (SI) ₹ (Manual)</label>
+          <input id="siManual" type="number" min="0" value="100000" />
+        </div>
+
+        <div class="full" style="display:flex;align-items:center;gap:8px;">
+          <button id="calcBtn" class="btn">Calculate Premium</button>
+          <button id="resetBtn" class="btn secondary">Reset</button>
+          <div style="margin-left:auto;" class="small">Calculator uses Excel lookup rates (age-band × tenure column).</div>
+        </div>
+      </div>
+
+      <div class="results" id="results" aria-live="polite">
+        <div style="font-weight:800;margin-bottom:8px;">Product & Calculation Summary</div>
+
+        <div class="row"><div class="muted">Product Selected</div><div id="resProduct">—</div></div>
+        <div class="row"><div class="muted">Age Band</div><div id="resAgeBand">—</div></div>
+        <div class="row"><div class="muted">Sum Insured (SI)</div><div id="resSI">₹ 0</div></div>
+        <div class="row"><div class="muted">Applied Rate (per 1000)</div><div id="resRate">₹ 0 / 1000</div></div>
+        <div class="row"><div class="muted">Net Premium (Excl. GST)</div><div id="resNet">₹ 0</div></div>
+        <div class="row"><div class="muted">GST (18%)</div><div id="resGst">₹ 0</div></div>
+        <div class="row"><div class="muted">Gross Premium (Incl. GST)</div><div id="resGross" style="font-weight:800">₹ 0</div></div>
+
+        <div style="margin-top:10px;font-size:13px;color:#444;"><strong>Formula used:</strong> Net = (SI / 1000) × rate_from_table(age_band, tenure_column).</div>
+      </div>
+
+      <div class="terms">
+        <div style="font-weight:700;margin-bottom:6px;">Terms & Condition</div>
+        <ol>
+          <li>GPA &amp; GCI Sum Insured maximum 8 times of the annual income.</li>
+          <li>Policy is valid for Indian Citizens.</li>
+          <li>Policy is applicable only for lives who are associated with the Client.</li>
+          <li>In case of loan linked policy SI should not exceed loan amount.</li>
+          <li>Rest condition &amp; exclusions as per Policy Wordings.</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div style="font-weight:800;color:var(--red);">Developed by Jitendra Choudhary</div>
+      <div class="muted">Rates sourced from your uploaded Excel lookup table (embedded).</div>
+    </div>
+  </div>
+
+<script>
+/*
+ Embedded rate tables (extracted from your Excel sheet).
+ Key: product code -> list of age bands (each with name and rates array for tenure 1..5)
+*/
+const rateTables = {
+  "gpa25": [
+    { name: "18–50 years", minAge:18, maxAge:50, rates:[2.40,4.55,6.63,8.56,10.34] },
+    { name: "51–65 years", minAge:51, maxAge:65, rates:[3.62,6.87,10.02,12.93,15.62] }
+  ]
+};
+
+// helper round rupee
+function roundRupee(x){ return Math.round((+x) + 1e-9); }
+
+const dob = document.getElementById('dob');
+const ageEl = document.getElementById('age');
+const linkSI = document.getElementById('linkSI');
+const siWrap = document.getElementById('siWrap');
+const siManual = document.getElementById('siManual');
+const loanAmt = document.getElementById('loanAmt');
+const productEl = document.getElementById('product');
+const tenureEl = document.getElementById('tenure');
+
+const resProduct = document.getElementById('resProduct');
+const resAgeBand = document.getElementById('resAgeBand');
+const resSI = document.getElementById('resSI');
+const resRate = document.getElementById('resRate');
+const resNet = document.getElementById('resNet');
+const resGst = document.getElementById('resGst');
+const resGross = document.getElementById('resGross');
+
+function calcAgeFromDOB(dobValue){
+  if(!dobValue) return '';
+  const today = new Date();
+  const b = new Date(dobValue);
+  let age = today.getFullYear() - b.getFullYear();
+  const m = today.getMonth() - b.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < b.getDate())) age--;
+  return age;
+}
+
+dob.addEventListener('change', ()=> {
+  const a = calcAgeFromDOB(dob.value);
+  if(a >= 0) ageEl.value = a;
+});
+
+linkSI.addEventListener('change', ()=> {
+  siWrap.style.display = linkSI.value === 'no' ? 'block' : 'none';
+});
+
+// find appropriate age-band object from table (returns null if not found)
+function findAgeBand(productCode, age){
+  const bands = rateTables[productCode] || [];
+  for(const b of bands){
+    if(age >= b.minAge && age <= b.maxAge) return b;
+  }
+  return null;
+}
+
+document.getElementById('calcBtn').addEventListener('click', ()=>{
+  const prod = productEl.value;
+  const loan = Number(loanAmt.value) || 0;
+  const si = linkSI.value === 'yes' ? loan : (Number(siManual.value) || 0);
+  const tenure = Number(tenureEl.value) || 1;
+  const age = Number(ageEl.value);
+
+  if(!si || si <= 0){ alert('कृपया मान्य Sum Insured (SI) डालें।'); return; }
+  if(!age || age < 0){ if(!dob.value) { alert('कृपया DOB डालें या Age भरें।'); return; } }
+  // determine age band
+  const band = findAgeBand(prod, age);
+  if(!band){
+    // if not found, fallback: choose nearest band by age
+    alert('Warning: आपकी उम्र के लिए rate band Excel में नहीं मिला। Default first band लगाया जा रहा है.');
+  }
+  const usedBand = band || (rateTables[prod] && rateTables[prod][0]);
+
+  // choose tenure column (1..5). if >5, cap to last column
+  let colIndex = Math.max(1, Math.floor(tenure));
+  if(colIndex > usedBand.rates.length) colIndex = usedBand.rates.length;
+
+  const rate = usedBand.rates[colIndex - 1]; // per 1000
+
+  // calculation: Net = (SI / 1000) * rate  [rate already depends on tenure column]
+  const netRaw = (si / 1000) * rate;
+  const net = roundRupee(netRaw);
+  const gstRaw = (netRaw * 18) / 100;
+  const gstAmt = roundRupee(gstRaw);
+  const gross = roundRupee(netRaw + gstRaw);
+
+  resProduct.textContent = productEl.options[productEl.selectedIndex].text;
+  resAgeBand.textContent = usedBand.name || '—';
+  resSI.textContent = '₹ ' + si.toLocaleString('en-IN');
+  resRate.textContent = '₹ ' + rate.toFixed(2) + ' / 1000 (tenure col ' + colIndex + ')';
+  resNet.textContent = '₹ ' + net.toLocaleString('en-IN');
+  resGst.textContent = '₹ ' + gstAmt.toLocaleString('en-IN');
+  resGross.textContent = '₹ ' + gross.toLocaleString('en-IN');
+});
+
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  document.getElementById('proposalDate').value = '';
+  document.getElementById('custName').value = '';
+  dob.value = ''; ageEl.value = '';
+  loanAmt.value = 100000; tenureEl.value = 2;
+  productEl.value = 'gpa25';
+  linkSI.value = 'yes'; siWrap.style.display = 'none'; siManual.value = 100000;
+  // reset results
+  resProduct.textContent = '—'; resAgeBand.textContent='—';
+  resSI.textContent='₹ 0'; resRate.textContent='₹ 0 / 1000';
+  resNet.textContent='₹ 0'; resGst.textContent='₹ 0'; resGross.textContent='₹ 0';
+});
+</script>
+</body>
+</html>
